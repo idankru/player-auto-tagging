@@ -1,0 +1,22 @@
+{
+  "players": [
+    {
+      "name": "חלוץ לדוגמה",
+      "shirt_number": 9,
+      "position": "ST",
+      "team": "מכבי יפו",
+      "primary_zones": [
+        17,
+        14,
+        11
+      ],
+      "secondary_zones": [
+        16,
+        18
+      ],
+      "shirt_color": "",
+      "sportsbase_id": "",
+      "notes": ""
+    }
+  ]
+}

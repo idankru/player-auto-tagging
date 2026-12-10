@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>פרופילי שחקנים – 18 אזורים</title>
+<style>
+  :root{--bg:#0f1720;--panel:#17222e;--line:#2a3a4a;--txt:#e8eef4;--mut:#8ea0b2;--acc:#ffd84a;--pri:#ffd84a;--sec:#4fc3f7;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--txt)}
+  header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0;flex:1}
+  button{background:#22313f;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;font:inherit}
+  button:hover{border-color:var(--acc)}
+  button.primary{background:var(--acc);color:#111;border-color:var(--acc);font-weight:600}
+  .wrap{display:grid;grid-template-columns:260px 1fr;gap:16px;padding:16px 20px}
+  @media(max-width:860px){.wrap{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .squad .item{display:flex;align-items:center;gap:8px;padding:8px;border-radius:6px;cursor:pointer}
+  .squad .item:hover,.squad .item.on{background:#22313f}
+  .num{min-width:30px;height:30px;border-radius:50%;background:var(--acc);color:#111;display:flex;align-items:center;justify-content:center;font-weight:700}
+  .pos{color:var(--mut);font-size:12px}
+  .form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+  @media(max-width:860px){.form{grid-template-columns:1fr 1fr}}
+  label{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
+  input,select,textarea{width:100%;background:#0f1720;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px;font:inherit}
+  .pitchbox{direction:ltr}
+  svg{width:100%;height:auto;display:block;user-select:none}
+  .zone{cursor:pointer}
+  .legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;color:var(--mut);font-size:13px}
+  .sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle;margin-left:5px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .hint{color:var(--mut);font-size:13px;margin:6px 0 0}
+  pre{background:#0b1118;border:1px solid var(--line);border-radius:6px;padding:10px;max-height:220px;overflow:auto;direction:ltr;text-align:left;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>פרופילי שחקנים · מגרש 18 אזורים</h1>
+  <button id="btnImport">ייבוא JSON</button>
+  <button id="btnExport" class="primary">העתק squad.json</button>
+  <input type="file" id="file" accept=".json" hidden>
+</header>
+
+<div class="wrap">
+  <div class="panel squad">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <strong>סגל</strong><button id="btnAdd">+ שחקן</button>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <div class="panel">
+    <div class="form">
+      <div><label>שם</label><input id="fName"></div>
+      <div><label>מספר חולצה</label><input id="fNum" type="number" min="1" max="99"></div>
+      <div><label>עמדה</label><select id="fPos"></select></div>
+      <div><label>קבוצה</label><input id="fTeam"></div>
+    </div>
+
+    <div class="row">
+      <button id="btnDefaults">אזורי ברירת מחדל לעמדה</button>
+      <button id="btnClear">נקה אזורים</button>
+      <button id="btnHalf">תצוגה: חצי ראשון (תוקפים ←→ ימינה)</button>
+      <button id="btnDelete">מחק שחקן</button>
+    </div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--pri)"></i>אזור עיקרי</span>
+      <span><i class="sw" style="background:var(--sec)"></i>אזור משני</span>
+      <span>לחיצה על אזור: ריק → עיקרי → משני → ריק</span>
+    </div>
+
+    <div class="pitchbox"><svg id="pitch" viewBox="0 0 1050 680"></svg></div>
+    <p class="hint" id="halfHint"></p>
+
+    <div id="exportBox" hidden style="margin-top:12px">
+      <label>squad.json – כל הסגל (אפשר גם להדביק כאן JSON ולטעון)</label>
+      <textarea id="exportTxt" rows="8" style="direction:ltr;text-align:left;font-family:monospace;font-size:12px"></textarea>
+      <div class="row" style="margin-top:6px"><button id="btnPaste">טען מהתיבה</button></div>
+    </div>
+    <details style="margin-top:10px"><summary style="cursor:pointer;color:var(--mut)">JSON של השחקן</summary><pre id="json"></pre></details>
+  </div>
+</div>
+
+<script>
+const POSITIONS = {
+  GK:{he:"שוער",primary:[2],secondary:[5]},
+  CB:{he:"בלם",primary:[2,5],secondary:[8,1,3]},
+  RB:{he:"מגן ימני",primary:[3,6,9],secondary:[12,15,5]},
+  LB:{he:"מגן שמאלי",primary:[1,4,7],secondary:[10,13,5]},
+  DM:{he:"קשר אחורי",primary:[5,8],secondary:[11,4,6]},
+  CM:{he:"קשר מרכזי",primary:[8,11],secondary:[5,14,7,9]},
+  AM:{he:"קשר התקפי",primary:[11,14],secondary:[8,17,10,12]},
+  RW:{he:"כנף ימין",primary:[12,15,18],secondary:[14,9]},
+  LW:{he:"כנף שמאל",primary:[10,13,16],secondary:[14,7]},
+  ST:{he:"חלוץ",primary:[17,14,11],secondary:[16,18]}
+};
+const STORE="pt_squad_v1";
+let squad=[], cur=0, secondHalf=false;
+
+function load(){try{const s=JSON.parse(localStorage.getItem(STORE)||"null");if(s&&s.length)return s;}catch(e){}
+  return [mk("חלוץ לדוגמה",9,"ST")];}
+function persist(){try{localStorage.setItem(STORE,JSON.stringify(squad));}catch(e){}}
+function mk(name,num,pos){return{name,shirt_number:num,position:pos,team:"מכבי יפו",
+  primary_zones:[...POSITIONS[pos].primary],secondary_zones:[...POSITIONS[pos].secondary],
+  shirt_color:"",sportsbase_id:"",notes:""};}
+
+// --- geometry (meters ×10) ---
+const L=1050,W=680,side=(68-40.32)/2*10,colW=L/6;
+const rowEdges=[0,side,W-side,W];
+function rect(z){const c=Math.floor((z-1)/3),r=(z-1)%3;return{x:c*colW,y:rowEdges[r],w:colW,h:rowEdges[r+1]-rowEdges[r]};}
+
+function drawPitch(){
+  const p=squad[cur], svg=document.getElementById("pitch");
+  let s=`<rect x="0" y="0" width="${L}" height="${W}" fill="#2e7d32"/>`;
+  for(let z=1;z<=18;z++){
+    const tz=secondHalf?19-z:z; // אזור טקטי שמוצג במקום הזה במסך
+    const r=rect(z);
+    const st=p.primary_zones.includes(tz)?"p":p.secondary_zones.includes(tz)?"s":"";
+    const fill=st==="p"?"rgba(255,216,74,.75)":st==="s"?"rgba(79,195,247,.6)":"rgba(0,0,0,0)";
+    s+=`<g class="zone" data-z="${tz}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${fill}" stroke="rgba(255,255,140,.45)" stroke-width="2"/>
+      <text x="${r.x+r.w/2}" y="${r.y+r.h/2+14}" text-anchor="middle" font-size="40" font-weight="800" fill="${st==='p'?'#111':'#ffe94d'}" stroke="${st==='p'?'none':'#000'}" stroke-width="1.5">${tz}</text></g>`;
+  }
+  const ln='fill="none" stroke="#fff" stroke-width="4"';
+  s+=`<rect x="2" y="2" width="${L-4}" height="${W-4}" ${ln}/><line x1="${L/2}" y1="0" x2="${L/2}" y2="${W}" ${ln.replace('fill="none" ','')}/>
+    <circle cx="${L/2}" cy="${W/2}" r="91.5" ${ln}/>
+    <rect x="2" y="${side}" width="165" height="${W-2*side}" ${ln}/><rect x="${L-167}" y="${side}" width="165" height="${W-2*side}" ${ln}/>
+    <rect x="2" y="${W/2-91.6}" width="55" height="183.2" ${ln}/><rect x="${L-57}" y="${W/2-91.6}" width="55" height="183.2" ${ln}/>`;
+  // arrow of attack
+  const ax=secondHalf?[L*0.62,L*0.38]:[L*0.38,L*0.62];
+  s+=`<defs><marker id="ah" markerWidth="10" markerHeight="10" refX="6" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#fff"/></marker></defs>
+      <line x1="${ax[0]}" y1="${W-22}" x2="${ax[1]}" y2="${W-22}" stroke="#fff" stroke-width="4" marker-end="url(#ah)" opacity=".85"/>`;
+  svg.innerHTML=s;
+  svg.querySelectorAll(".zone").forEach(g=>g.onclick=()=>cycle(+g.dataset.z));
+  document.getElementById("halfHint").textContent=secondHalf
+    ?"חצי שני: הקבוצה תוקפת שמאלה במצלמה. המספרים הם האזורים הטקטיים – המנוע מתרגם אוטומטית (אזור במסך z → 19‑z)."
+    :"חצי ראשון: הקבוצה תוקפת ימינה. אגף שמאל שלנו = שורה עליונה, אגף ימין = שורה תחתונה.";
+}
+
+function cycle(z){
+  const p=squad[cur];
+  if(p.primary_zones.includes(z)){p.primary_zones=p.primary_zones.filter(x=>x!==z);p.secondary_zones.push(z);}
+  else if(p.secondary_zones.includes(z)){p.secondary_zones=p.secondary_zones.filter(x=>x!==z);}
+  else p.primary_zones.push(z);
+  save();
+}
+
+function renderList(){
+  document.getElementById("list").innerHTML=squad.map((p,i)=>
+    `<div class="item ${i===cur?'on':''}" data-i="${i}"><span class="num">${p.shirt_number||"?"}</span>
+     <div><div>${esc(p.name)||"ללא שם"}</div><div class="pos">${POSITIONS[p.position]?.he||p.position} · ${p.primary_zones.join(", ")}</div></div></div>`).join("");
+  document.querySelectorAll("#list .item").forEach(el=>el.onclick=()=>{cur=+el.dataset.i;render();});
+}
+function esc(s){return String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+function renderForm(){
+  const p=squad[cur];
+  fName.value=p.name;fNum.value=p.shirt_number;fPos.value=p.position;fTeam.value=p.team;
+  document.getElementById("json").textContent=JSON.stringify(p,null,2);
+}
+function render(){renderList();renderForm();drawPitch();}
+function save(){persist();render();}
+
+const fName=document.getElementById("fName"),fNum=document.getElementById("fNum"),fPos=document.getElementById("fPos"),fTeam=document.getElementById("fTeam");
+fPos.innerHTML=Object.entries(POSITIONS).map(([k,v])=>`<option value="${k}">${v.he} (${k})</option>`).join("");
+fName.oninput=()=>{squad[cur].name=fName.value;persist();renderList();};
+fNum.oninput=()=>{squad[cur].shirt_number=parseInt(fNum.value)||0;persist();renderList();};
+fTeam.oninput=()=>{squad[cur].team=fTeam.value;persist();};
+fPos.onchange=()=>{const p=squad[cur];p.position=fPos.value;p.primary_zones=[...POSITIONS[p.position].primary];p.secondary_zones=[...POSITIONS[p.position].secondary];save();};
+
+document.getElementById("btnDefaults").onclick=()=>fPos.onchange();
+document.getElementById("btnClear").onclick=()=>{squad[cur].primary_zones=[];squad[cur].secondary_zones=[];save();};
+document.getElementById("btnHalf").onclick=e=>{secondHalf=!secondHalf;e.target.textContent=secondHalf?"תצוגה: חצי שני (תוקפים ← שמאלה)":"תצוגה: חצי ראשון (תוקפים ←→ ימינה)";drawPitch();};
+document.getElementById("btnAdd").onclick=()=>{squad.push(mk("",0,"CM"));cur=squad.length-1;save();fName.focus();};
+document.getElementById("btnDelete").onclick=()=>{if(squad.length<=1)return;squad.splice(cur,1);cur=0;save();};
+document.getElementById("btnExport").onclick=async e=>{
+  const txt=JSON.stringify({players:squad},null,2);
+  const box=document.getElementById("exportBox");box.hidden=false;document.getElementById("exportTxt").value=txt;
+  try{await navigator.clipboard.writeText(txt);e.target.textContent="הועתק ✓ – הדבק לקובץ squad.json";}
+  catch(err){e.target.textContent="סמן והעתק מהתיבה למטה";document.getElementById("exportTxt").select();}
+  setTimeout(()=>e.target.textContent="העתק squad.json",3000);};
+document.getElementById("btnPaste").onclick=()=>{try{const d=JSON.parse(document.getElementById("exportTxt").value);const arr=Array.isArray(d)?d:d.players;
+  if(arr&&arr.length){squad=arr.map(p=>({...mk(p.name||"",p.shirt_number||0,POSITIONS[p.position]?p.position:"CM"),...p}));cur=0;save();}}catch(err){}};
+document.getElementById("btnImport").onclick=()=>document.getElementById("file").click();
+document.getElementById("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{try{const d=JSON.parse(rd.result);const arr=Array.isArray(d)?d:d.players;
+    if(arr&&arr.length){squad=arr.map(p=>({...mk(p.name||"",p.shirt_number||0,POSITIONS[p.position]?p.position:"CM"),...p}));cur=0;save();}}catch(err){}};rd.readAsText(f);};
+
+squad=load();render();
+</script>
+</body>
+</html>
